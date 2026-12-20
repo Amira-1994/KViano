@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KViano – Dengar, Tekan & Cantum</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Canvas Confetti for Celebration Effects -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts (Fredoka for playful readable text) -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        pastelBlue: '#A0E7E5',
+                        pastelYellow: '#FFEEAD',
+                        pastelPink: '#FFD3B6',
+                        pastelPurple: '#D4A5A5',
+                        pastelGreen: '#B4F8C8',
+                    },
+                    fontFamily: {
+                        fredoka: ['Fredoka', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* Piano Key Animations & Styles */
+        .piano-key {
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.2s;
+            box-shadow: 0 8px 0 rgba(0,0,0,0.15), 0 10px 15px rgba(0,0,0,0.1);
+        }
+        .piano-key:active, .piano-key.active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.15), 0 3px 5px rgba(0,0,0,0.1);
+        }
+
+        /* Floating Bubble & Star Animation */
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(0.8); opacity: 1; }
+            100% { transform: translateY(-100px) scale(1.3); opacity: 0; }
+        }
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+        }
+
+        /* Pulse Animation for interactive prompts */
+        @keyframes customPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .pulse-anim {
+            animation: customPulse 1.5s infinite;
+        }
+
+        /* Scrollbar custom styling */
+        ::-webkit-scrollbar {
+            height: 10px;
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-sky-100 min-h-screen flex flex-col justify-between overflow-x-hidden text-slate-800">
+
+    <!-- Header / Navigation Bar -->
+    <header class="bg-white/80 backdrop-blur-md shadow-md sticky top-0 z-40 px-4 py-3">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <!-- App Logo & Title -->
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="switchModule('menu')">
+                <div class="w-12 h-12 bg-gradient-to-tr from-pink-400 to-yellow-400 rounded-2xl flex items-center justify-center text-white text-2xl shadow-lg transform rotate-3">
+                    <i class="fa-solid fa-music"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold bg-gradient-to-r from-purple-600 via-pink-500 to-amber-500 bg-clip-text text-transparent">
+                        KViano
+                    </h1>
+                    <p class="text-xs text-slate-500 font-medium">Dengar, Tekan & Cantum</p>
+                </div>
+            </div>
+
+            <!-- Global Control Buttons & Score -->
+            <div class="flex items-center space-x-3">
+                <!-- Stars Counter -->
+                <div class="bg-amber-100 border-2 border-amber-300 rounded-full px-4 py-1.5 flex items-center space-x-2 shadow-sm">
+                    <i class="fa-solid fa-star text-amber-500 text-lg md:text-xl animate-bounce"></i>
+                    <span id="star-count" class="font-bold text-amber-800 text-lg">0</span>
+                </div>
+
+                <!-- Sound Toggle -->
+                <button id="btn-sound-toggle" onclick="toggleAudio()" class="w-10 h-10 md:w-11 md:h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full flex items-center justify-center transition border border-slate-300">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-lg"></i>
+                </button>
+
+                <!-- Home Button -->
+                <button onclick="switchModule('menu')" class="bg-purple-500 hover:bg-purple-600 text-white px-3 md:px-4 py-2 rounded-full font-bold flex items-center space-x-2 shadow-md transition text-sm md:text-base">
+                    <i class="fa-solid fa-house"></i>
+                    <span class="hidden sm:inline">Menu</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main id="app-container" class="max-w-6xl mx-auto px-4 py-4 flex-grow flex flex-col justify-center w-full">
+
+        <!-- MENU UTAMA -->
+        <section id="mod-menu" class="space-y-6 my-auto">
+            <div class="text-center space-y-2">
+                <span class="bg-pink-100 text-pink-700 font-bold px-4 py-1.5 rounded-full text-sm inline-block shadow-sm">
+                    Pendidikan Literasi Awal Prasekolah
+                </span>
+                <h2 class="text-3xl md:text-4xl font-extrabold text-slate-800">Pilih Modul Pembelajaran</h2>
+                <p class="text-slate-600 max-w-md mx-auto">Mari belajar membaca dan menggabungkan suku kata KV sambil bermain piano!</p>
+            </div>
+
+            <!-- Grid Modul Menu -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 pt-4">
+                <!-- Card Modul 1 -->
+                <div onclick="switchModule(1)" class="bg-gradient-to-b from-teal-50 to-teal-100 border-4 border-teal-300 hover:border-teal-400 rounded-3xl p-6 text-center cursor-pointer transform hover:-translate-y-2 transition shadow-lg group">
+                    <div class="w-20 h-20 bg-teal-400 text-white rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-md group-hover:scale-110 transition">
+                        <i class="fa-solid fa-hand-pointer"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mt-4 text-teal-900">1. Kenali Bunyi KV</h3>
+                    <p class="text-xs text-teal-700 mt-2">Bebas tekan kekunci piano untuk mendengar sebutan bunyi suku kata.</p>
+                    <button class="mt-4 bg-teal-500 text-white font-bold px-4 py-2 rounded-xl text-sm w-full group-hover:bg-teal-600 shadow">Mula Belajar</button>
+                </div>
+
+                <!-- Card Modul 2 -->
+                <div onclick="switchModule(2)" class="bg-gradient-to-b from-amber-50 to-amber-100 border-4 border-amber-300 hover:border-amber-400 rounded-3xl p-6 text-center cursor-pointer transform hover:-translate-y-2 transition shadow-lg group">
+                    <div class="w-20 h-20 bg-amber-400 text-white rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-md group-hover:scale-110 transition">
+                        <i class="fa-solid fa-ear-listen"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mt-4 text-amber-900">2. Dengar & Tekan</h3>
+                    <p class="text-xs text-amber-700 mt-2">Dengar sebutan suku kata, lalu cari dan tekan kekunci yang betul!</p>
+                    <button class="mt-4 bg-amber-500 text-white font-bold px-4 py-2 rounded-xl text-sm w-full group-hover:bg-amber-600 shadow">Main Sekarang</button>
+                </div>
+
+                <!-- Card Modul 3 -->
+                <div onclick="switchModule(3)" class="bg-gradient-to-b from-rose-50 to-rose-100 border-4 border-rose-300 hover:border-rose-400 rounded-3xl p-6 text-center cursor-pointer transform hover:-translate-y-2 transition shadow-lg group">
+                    <div class="w-20 h-20 bg-rose-400 text-white rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-md group-hover:scale-110 transition">
+                        <i class="fa-solid fa-puzzle-piece"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mt-4 text-rose-900">3. Cantum Suku Kata</h3>
+                    <p class="text-xs text-rose-700 mt-2">Tekan 3 kekunci mengikut urutan untuk membentuk perkataan lengkap KVKVKV.</p>
+                    <button class="mt-4 bg-rose-500 text-white font-bold px-4 py-2 rounded-xl text-sm w-full group-hover:bg-rose-600 shadow">Mari Mencantum</button>
+                </div>
+
+                <!-- Card Modul 4 -->
+                <div onclick="switchModule(4)" class="bg-gradient-to-b from-indigo-50 to-indigo-100 border-4 border-indigo-300 hover:border-indigo-400 rounded-3xl p-6 text-center cursor-pointer transform hover:-translate-y-2 transition shadow-lg group">
+                    <div class="w-20 h-20 bg-indigo-400 text-white rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-md group-hover:scale-110 transition">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mt-4 text-indigo-900">4. Cabaran KViano</h3>
+                    <p class="text-xs text-indigo-700 mt-2">Uji minda mengeja perkataan daripada gambar & kumpul bintang kejayaan!</p>
+                    <button class="mt-4 bg-indigo-500 text-white font-bold px-4 py-2 rounded-xl text-sm w-full group-hover:bg-indigo-600 shadow">Cabaran Minda</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- AREA KANDUNGAN MODUL 1 - 4 -->
+        <section id="mod-game-area" class="hidden flex-col space-y-4">
+            <!-- Game Top Header & Progress -->
+            <div class="bg-white/90 rounded-2xl p-4 shadow-md flex flex-wrap justify-between items-center gap-3">
+                <div>
+                    <span id="game-module-badge" class="bg-purple-100 text-purple-700 font-bold px-3 py-1 rounded-full text-xs">Modul</span>
+                    <h2 id="game-module-title" class="text-lg md:text-xl font-bold text-slate-800 mt-1">Tajuk Modul</h2>
+                </div>
+
+                <!-- Instruction & Replay Sound Button -->
+                <div class="flex items-center space-x-2">
+                    <button id="btn-replay-audio" onclick="replayCurrentAudio()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl font-bold flex items-center space-x-2 shadow transition pulse-anim">
+                        <i class="fa-solid fa-volume-high text-lg"></i>
+                        <span>Dengar Bunyi</span>
+                    </button>
+                    <button onclick="nextLevel()" id="btn-next-level" class="hidden bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl font-bold flex items-center space-x-1 shadow transition">
+                        <span>Seterusnya</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Display Interactive Area (Gambar / Slot Suku Kata / Arahan) -->
+            <div id="game-display-card" class="bg-white rounded-3xl p-4 md:p-6 shadow-xl border-4 border-slate-100 flex flex-col items-center justify-center min-h-[200px] relative overflow-hidden">
+                <!-- Dynamic Content Will Be Injected Here -->
+            </div>
+
+            <!-- PIANO KEYBOARD DISPLAY CONTAINER -->
+            <div class="bg-slate-800 p-3 md:p-5 rounded-3xl shadow-2xl border-4 border-slate-700">
+                <div class="text-center text-slate-300 text-xs mb-2 font-medium flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-keyboard"></i>
+                    <span>PAPAN KEKUNCI KViano (40 SUKU KATA - DISUSUN MENGIKUT ABJAD)</span>
+                </div>
+                <!-- Piano Keys Responsive Grid / Wrap Wrapper for easy access to all 40 keys -->
+                <div class="max-h-[260px] sm:max-h-[300px] overflow-y-auto pb-2 pt-1 px-1">
+                    <div id="piano-keys-container" class="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2 md:gap-2.5 justify-items-center">
+                        <!-- Keys Generated dynamically JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feedback Message Banner -->
+            <div id="feedback-banner" class="opacity-0 transition-opacity duration-300 text-center font-bold text-lg md:text-xl py-2 px-6 rounded-2xl shadow-sm mx-auto min-w-[280px]">
+                -
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white/60 py-2 px-4 text-center text-xs text-slate-500 font-medium">
+        KViano &copy; 2026 - Inovasi Education Literasi Awal Bahasa Melayu Prasekolah (KVKVKV)
+    </footer>
+
+    <!-- JAVASCRIPT GAME ENGINE LOGIC -->
+    <script>
+        // 1. DATA 30 PERKATAAN & SUKU KATA KV (DARIPADA PDF - DENGAN SIMBOL ' BAGI E-TALING)
+        const TARGET_WORDS = [
+            { word: 'KERETA', syllables: ['KE', "RE'", 'TA'], image: '🚗', hint: 'Kenderaan bergerak di jalan raya' },
+            { word: 'KELAPA', syllables: ['KE', 'LA', 'PA'], image: '🥥', hint: 'Buah tinggi mengandungi air segar' },
+            { word: 'KEPALA', syllables: ['KE', 'PA', 'LA'], image: '👦', hint: 'Bahagian atas tubuh badan kita' },
+            { word: 'KERUSI', syllables: ['KE', 'RU', 'SI'], image: '🪑', hint: 'Tempat untuk kita duduk' },
+            { word: 'PERIGI', syllables: ['PE', 'RI', 'GI'], image: '🪣', hint: 'Tempat mengambil air di kampung' },
+            { word: 'PERAHU', syllables: ['PE', 'RA', 'HU'], image: '🛶', hint: 'Pengangkutan kayu di sungai' },
+            { word: 'PELITA', syllables: ['PE', 'LI', 'TA'], image: '🪔', hint: 'Lampu tradisional dipasang waktu malam' },
+            { word: 'PETANI', syllables: ['PE', 'TA', 'NI'], image: '🧑‍🌾', hint: 'Orang yang bekerja di kebun atau sawah' },
+            { word: 'TOMATO', syllables: ['TO', 'MA', 'TO'], image: '🍅', hint: 'Sayur bulat berwarna merah' },
+            { word: 'SEPATU', syllables: ['SE', 'PA', 'TU'], image: '👟', hint: 'Kasut yang dipakai pada kaki' },
+            { word: 'PETOLA', syllables: ['PE', 'TO', 'LA'], image: '🥒', hint: 'Sayur hijau panjang berkulit bergerigi' },
+            { word: 'KELADI', syllables: ['KE', 'LA', 'DI'], image: '🌱', hint: 'Tumbuhan berubi yang boleh dimakan' },
+            { word: 'JEJARI', syllables: ['JE', 'JA', 'RI'], image: '🎡', hint: 'Batang halus pada roda basikal' },
+            { word: 'DELIMA', syllables: ['DE', 'LI', 'MA'], image: '🍎', hint: 'Buah merah berbiji banyak dan manis' },
+            { word: 'BATERI', syllables: ['BA', 'TE', 'RI'], image: '🔋', hint: 'Alat yang membekalkan kuasa elektrik' },
+            { word: 'BERUDU', syllables: ['BE', 'RU', 'DU'], image: '🐸', hint: 'Anak katak yang berenang dalam air' },
+            { word: 'CELANA', syllables: ['CE', 'LA', 'NA'], image: '👖', hint: 'Seluar panjang yang dipakai' },
+            { word: 'SELERA', syllables: ['SE', "LE'", 'RA'], image: '😋', hint: 'Nafsu atau keinginan untuk makan' },
+            { word: 'MENARA', syllables: ['ME', 'NA', 'RA'], image: '🗼', hint: 'Bangunan yang sangat tinggi' },
+            { word: 'NEGARA', syllables: ['NE', 'GA', 'RA'], image: '🇲🇾', hint: 'Tanah air kita Malaysia' },
+            { word: 'BAHASA', syllables: ['BA', 'HA', 'SA'], image: '🗣️', hint: 'Pertuturan untuk kita berkomunikasi' },
+            { word: 'BUDAYA', syllables: ['BU', 'DA', 'YA'], image: '🎭', hint: 'Adat resam dan cara hidup masyarakat' },
+            { word: 'BAHAYA', syllables: ['BA', 'HA', 'YA'], image: '⚠️', hint: 'Sesuatu yang boleh mendatangkan kecederaan' },
+            { word: 'CAHAYA', syllables: ['CA', 'HA', 'YA'], image: '☀️', hint: 'Sinar terang daripada matahari atau lampu' },
+            { word: 'BAHARU', syllables: ['BA', 'HA', 'RU'], image: '✨', hint: 'Sesuatu yang belum pernah dipakai lagi' },
+            { word: 'BERITA', syllables: ['BE', 'RI', 'TA'], image: '📰', hint: 'Maklumat terkini di televisyen atau surat khabar' },
+            { word: 'CERITA', syllables: ['CE', 'RI', 'TA'], image: '📚', hint: 'Kisah yang dibaca dalam buku' },
+            { word: 'BONEKA', syllables: ['BO', "NE'", 'KA'], image: '🧸', hint: 'Anak patung permainan kanak-kanak' },
+            { word: 'KAMERA', syllables: ['KA', 'ME', 'RA'], image: '📷', hint: 'Alat untuk mengambil gambar' },
+            { word: 'KEMEJA', syllables: ['KE', 'ME', 'JA'], image: '👔', hint: 'Baju berkolar dan berbutang di hadapan' }
+        ];
+
+        // Pemetaan fail audio rakaman (.m4a) dalam folder audio/
+        const SYLLABLE_AUDIO_FILES = {
+            'BA': ['BA.m4a'],
+            'BE': ['BE .m4a', 'BE.m4a'],
+            'BO': ['BO.m4a'],
+            'BU': ['BU.m4a'],
+            'CA': ['CA.m4a'],
+            'CE': ['CE m4a.m4a', 'CE.m4a'],
+            'DA': ['DA.m4a'],
+            'DE': ['DE .m4a', 'DE.m4a'],
+            'DI': ['DI.m4a'],
+            'DU': ['DU.m4a'],
+            'GA': ['GA.m4a'],
+            'GI': ['GI.m4a'],
+            'HA': ['HA.m4a'],
+            'HU': ['HU.m4a'],
+            'JA': ['JA.m4a'],
+            'JE': ['JE .m4a', 'JE.m4a'],
+            'KA': ['KA.m4a'],
+            'KE': ['KE .m4a', 'KE.m4a'],
+            'LA': ['LA.m4a'],
+            "LE'": ['LE TALING.m4a'],
+            'LI': ['LI.m4a'],
+            'MA': ['MA.m4a'],
+            'NA': ['NA.m4a'],
+            'NE': ['NE .m4a', 'NE.m4a'],
+            "NE'": ['NE TALING.m4a'],
+            'NI': ['NI.m4a'],
+            'PA': ['PA.m4a'],
+            'PE': ['PE.m4a'],
+            'RA': ['RA.m4a'],
+            "RE'": ['RE TALING.m4a'],
+            'RI': ['RI.m4a'],
+            'RU': ['RU.m4a'],
+            'SA': ['SA.m4a'],
+            'SE': ['SE .m4a', 'SE.m4a'],
+            'SI': ['SI.m4a'],
+            'TA': ['TA.m4a'],
+            'TE': ['TE .m4a', 'TE.m4a'],
+            'TO': ['TO.m4a'],
+            'TU': ['TU.m4a'],
+            'YA': ['YA.m4a']
+        };
+
+        // Semua 40 suku kata unik untuk membentuk 30 perkataan KVKVKV (termasuk LE', NE', RE')
+        const PIANO_KV_KEYS = [
+            { kv: 'BA', note: 261.63, color: 'bg-red-400 hover:bg-red-500 text-white' },
+            { kv: 'BE', note: 277.18, color: 'bg-orange-400 hover:bg-orange-500 text-white' },
+            { kv: 'BO', note: 293.66, color: 'bg-amber-400 hover:bg-amber-500 text-white' },
+            { kv: 'BU', note: 311.13, color: 'bg-yellow-400 hover:bg-yellow-500 text-slate-800' },
+            { kv: 'CA', note: 329.63, color: 'bg-lime-400 hover:bg-lime-500 text-slate-800' },
+            { kv: 'CE', note: 349.23, color: 'bg-emerald-400 hover:bg-emerald-500 text-white' },
+            { kv: 'DA', note: 369.99, color: 'bg-teal-400 hover:bg-teal-500 text-white' },
+            { kv: 'DE', note: 392.00, color: 'bg-cyan-400 hover:bg-cyan-500 text-white' },
+            { kv: 'DI', note: 415.30, color: 'bg-sky-400 hover:bg-sky-500 text-white' },
+            { kv: 'DU', note: 440.00, color: 'bg-indigo-400 hover:bg-indigo-500 text-white' },
+
+            { kv: 'GA', note: 466.16, color: 'bg-purple-400 hover:bg-purple-500 text-white' },
+            { kv: 'GI', note: 493.88, color: 'bg-fuchsia-400 hover:bg-fuchsia-500 text-white' },
+            { kv: 'HA', note: 523.25, color: 'bg-pink-400 hover:bg-pink-500 text-white' },
+            { kv: 'HU', note: 554.37, color: 'bg-rose-400 hover:bg-rose-500 text-white' },
+            { kv: 'JA', note: 587.33, color: 'bg-red-400 hover:bg-red-500 text-white' },
+            { kv: 'JE', note: 622.25, color: 'bg-orange-400 hover:bg-orange-500 text-white' },
+            { kv: 'KA', note: 659.25, color: 'bg-amber-400 hover:bg-amber-500 text-white' },
+            { kv: 'KE', note: 698.46, color: 'bg-yellow-400 hover:bg-yellow-500 text-slate-800' },
+            { kv: 'LA', note: 739.99, color: 'bg-lime-400 hover:bg-lime-500 text-slate-800' },
+            { kv: "LE'", note: 783.99, color: 'bg-emerald-400 hover:bg-emerald-500 text-white' },
+
+            { kv: 'LI', note: 830.61, color: 'bg-teal-400 hover:bg-teal-500 text-white' },
+            { kv: 'MA', note: 880.00, color: 'bg-cyan-400 hover:bg-cyan-500 text-white' },
+            { kv: 'NA', note: 932.33, color: 'bg-sky-400 hover:bg-sky-500 text-white' },
+            { kv: 'NE', note: 987.77, color: 'bg-indigo-400 hover:bg-indigo-500 text-white' },
+            { kv: "NE'", note: 261.63, color: 'bg-purple-400 hover:bg-purple-500 text-white' },
+            { kv: 'NI', note: 293.66, color: 'bg-fuchsia-400 hover:bg-fuchsia-500 text-white' },
+            { kv: 'PA', note: 329.63, color: 'bg-pink-400 hover:bg-pink-500 text-white' },
+            { kv: 'PE', note: 349.23, color: 'bg-rose-400 hover:bg-rose-500 text-white' },
+            { kv: 'RA', note: 392.00, color: 'bg-red-400 hover:bg-red-500 text-white' },
+            { kv: "RE'", note: 440.00, color: 'bg-orange-400 hover:bg-orange-500 text-white' },
+
+            { kv: 'RI', note: 493.88, color: 'bg-amber-400 hover:bg-amber-500 text-white' },
+            { kv: 'RU', note: 523.25, color: 'bg-yellow-400 hover:bg-yellow-500 text-slate-800' },
+            { kv: 'SA', note: 587.33, color: 'bg-lime-400 hover:bg-lime-500 text-slate-800' },
+            { kv: 'SE', note: 659.25, color: 'bg-emerald-400 hover:bg-emerald-500 text-white' },
+            { kv: 'SI', note: 698.46, color: 'bg-teal-400 hover:bg-teal-500 text-white' },
+            { kv: 'TA', note: 783.99, color: 'bg-cyan-400 hover:bg-cyan-500 text-white' },
+            { kv: 'TE', note: 880.00, color: 'bg-sky-400 hover:bg-sky-500 text-white' },
+            { kv: 'TO', note: 987.77, color: 'bg-indigo-400 hover:bg-indigo-500 text-white' },
+            { kv: 'TU', note: 523.25, color: 'bg-purple-400 hover:bg-purple-500 text-white' },
+            { kv: 'YA', note: 659.25, color: 'bg-pink-400 hover:bg-pink-500 text-white' }
+        ];
+
+        // Global App States
+        let currentModule = 'menu'; // menu, 1, 2, 3, 4
+        let totalStars = 0;
+        let isAudioMuted = false;
+        let audioCtx = null;
+        let currentAudioPlayer = null;
+        let mod2TargetKV = '';
+        let mod3WordIndex = 0;
+        let mod3UserSequence = [];
+        let mod4WordIndex = 0;
+        let mod4UserSequence = [];
+
+        // Initialize on Window Load
+        window.onload = function() {
+            loadStarScore();
+            renderPianoKeys();
+            switchModule('menu');
+        };
+
+        // Audio Context Setup (for Piano Synth)
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Play synthesized piano tone for a key
+        function playPianoTone(frequency) {
+            if (isAudioMuted) return;
+            initAudioContext();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(frequency, now);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.5);
+        }
+
+        // Memainkan fail audio rakaman (.m4a) daripada folder audio/ dengan fallback Web Speech API
+        function playSyllableAudio(kv, onEndCallback = null) {
+            if (isAudioMuted) {
+                if (onEndCallback) onEndCallback();
+                return;
+            }
+
+            const candidates = SYLLABLE_AUDIO_FILES[kv] || [];
+            if (currentAudioPlayer) {
+                currentAudioPlayer.pause();
+                currentAudioPlayer = null;
+            }
+
+            const tryPlayCandidate = (idx) => {
+                if (idx >= candidates.length) {
+                    // Fallback ke Web Speech API jika tiada fail audio berjaya dimuatkan
+                    speakMalay(kv.toLowerCase(), onEndCallback);
+                    return;
+                }
+
+                const filename = candidates[idx];
+                const audio = new Audio('audio/' + filename);
+                currentAudioPlayer = audio;
+
+                let handled = false;
+                const handleError = () => {
+                    if (handled) return;
+                    handled = true;
+                    tryPlayCandidate(idx + 1);
+                };
+
+                audio.onerror = handleError;
+                audio.onended = () => {
+                    if (handled) return;
+                    handled = true;
+                    if (onEndCallback) onEndCallback();
+                };
+
+                const playPromise = audio.play();
+                if (playPromise !== undefined) {
+                    playPromise.catch(handleError);
+                }
+            };
+
+            tryPlayCandidate(0);
+        }
+
+        // Memainkan urutan 3 suku kata yang dirakam diikuti sebutan perkataan lengkap
+        function playSyllableSequence(syllables, fullWord, onEndCallback = null) {
+            if (isAudioMuted) {
+                if (onEndCallback) onEndCallback();
+                return;
+            }
+
+            let index = 0;
+            const playNext = () => {
+                if (index < syllables.length) {
+                    const currentKV = syllables[index];
+                    index++;
+                    playSyllableAudio(currentKV, () => {
+                        setTimeout(playNext, 220);
+                    });
+                } else {
+                    setTimeout(() => {
+                        speakMalay(fullWord.toLowerCase(), onEndCallback);
+                    }, 300);
+                }
+            };
+            playNext();
+        }
+
+        // Sound Effects (Success / Wrong)
+        function playSoundEffect(type) {
+            if (isAudioMuted) return;
+            initAudioContext();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'success') {
+                // Happy arpeggio
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now); // C5
+                osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                osc.frequency.setValueAtTime(1046.50, now + 0.3); // C6
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                osc.start(now);
+                osc.stop(now + 0.6);
+            } else if (type === 'wrong') {
+                // Sad tone
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now); // A3
+                osc.frequency.setValueAtTime(207.65, now + 0.15); // G#3
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+        }
+
+        // Web Speech API Malay Pronunciation Engine
+        function speakMalay(text, onEndCallback = null) {
+            if (isAudioMuted) {
+                if (onEndCallback) onEndCallback();
+                return;
+            }
+
+            if ('speechSynthesis' in window) {
+                // Cancel ongoing speech
+                window.speechSynthesis.cancel();
+
+                // Penyelarasan fonetik suku kata tunggal Bahasa Melayu agar disebut dengan tepat (tidak dieja huruf)
+                const phoneticMap = {
+                    'be': 'beuh',
+                    'ce': 'ceuh',
+                    'de': 'deuh',
+                    'je': 'jeuh',
+                    'ke': 'keuh',
+                    'le': 'leh',
+                    'me': 'meuh',
+                    'ne': 'neh',
+                    'pe': 'peuh',
+                    're': 'reuh',
+                    'se': 'seuh',
+                    'te': 'teuh',
+                    'ha': 'haa',
+                    'hu': 'huu',
+                    'ya': 'yaa',
+                    'to': 'too',
+                    'bo': 'boo'
+                };
+
+                let cleanLower = text.trim().toLowerCase();
+                let formatText = phoneticMap[cleanLower] ? phoneticMap[cleanLower] : text;
+
+                const utterance = new SpeechSynthesisUtterance(formatText);
+                utterance.lang = 'ms-MY'; // Bahasa Melayu Malaysia
+                utterance.rate = 0.85;    // Slower speed for preschool children clarity
+                utterance.pitch = 1.15;   // Slightly higher friendly pitch
+
+                if (onEndCallback) {
+                    utterance.onend = onEndCallback;
+                    utterance.onerror = onEndCallback;
+                }
+
+                window.speechSynthesis.speak(utterance);
+            } else {
+                if (onEndCallback) onEndCallback();
+            }
+        }
+
+        // 3. UI GENERATION & PIANO KEYBOARD ENGINE
+        function renderPianoKeys() {
+            const container = document.getElementById('piano-keys-container');
+            container.innerHTML = '';
+
+            PIANO_KV_KEYS.forEach(keyObj => {
+                const keyBtn = document.createElement('button');
+                keyBtn.className = `piano-key ${keyObj.color} w-full h-24 sm:h-28 md:h-32 rounded-b-2xl rounded-t-md font-black text-xl sm:text-2xl md:text-3xl flex flex-col justify-end items-center pb-3 shadow-lg border-t-4 border-white/40 relative select-none`;
+                keyBtn.setAttribute('data-kv', keyObj.kv);
+                keyBtn.onclick = (e) => handleKeyClick(keyObj, keyBtn, e);
+
+                keyBtn.innerHTML = `
+                    <span class="text-[10px] sm:text-xs opacity-60 font-semibold mb-1">♪</span>
+                    <span>${keyObj.kv}</span>
+                `;
+                container.appendChild(keyBtn);
+            });
+        }
+
+        // Handle Piano Key Press Action
+        function handleKeyClick(keyObj, element, event) {
+            // Trigger visual active animation
+            element.classList.add('active');
+            setTimeout(() => element.classList.remove('active'), 200);
+
+            // Trigger Piano Synth sound + Recorded Malay Audio (with Speech fallback)
+            playPianoTone(keyObj.note);
+            playSyllableAudio(keyObj.kv);
+
+            // Create Visual Floating Stars/Bubbles Effect
+            createVisualParticle(event, keyObj.kv);
+
+            // Handle Logic based on Current Module
+            if (currentModule === 2) {
+                verifyModule2Answer(keyObj.kv);
+            } else if (currentModule === 3) {
+                processModule3KeyPress(keyObj.kv);
+            } else if (currentModule === 4) {
+                processModule4KeyPress(keyObj.kv);
+            }
+        }
+
+        // Floating particle visual feedback
+        function createVisualParticle(e, text) {
+            const particle = document.createElement('div');
+            particle.className = 'particle font-extrabold text-2xl text-amber-400 bg-white px-3 py-1 rounded-full shadow-lg border border-amber-200 z-50';
+            particle.innerText = text;
+
+            const rect = e.target.getBoundingClientRect();
+            const x = e.clientX || (rect.left + rect.width / 2);
+            const y = e.clientY || rect.top;
+
+            particle.style.left = `${x - 20}px`;
+            particle.style.top = `${y - 30}px`;
+
+            document.body.appendChild(particle);
+            setTimeout(() => particle.remove(), 1000);
+        }
+
+        // 4. MODULE NAVIGATION & CONTROLLER
+        function switchModule(modId) {
+            currentModule = modId;
+            const menuSec = document.getElementById('mod-menu');
+            const gameAreaSec = document.getElementById('mod-game-area');
+
+            if (modId === 'menu') {
+                menuSec.classList.remove('hidden');
+                gameAreaSec.classList.add('hidden');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            } else {
+                menuSec.classList.add('hidden');
+                gameAreaSec.classList.remove('hidden');
+                gameAreaSec.classList.add('flex');
+                
+                // Initialize specific module logic
+                if (modId === 1) initModule1();
+                else if (modId === 2) initModule2();
+                else if (modId === 3) initModule3();
+                else if (modId === 4) initModule4();
+            }
+            hideFeedback();
+        }
+
+        // 5. MODUL 1: KENALI BUNYI KV LOGIC
+        function initModule1() {
+            document.getElementById('game-module-badge').innerText = 'MODUL 1';
+            document.getElementById('game-module-title').innerText = 'Kenali Bunyi KV';
+            document.getElementById('btn-next-level').classList.add('hidden');
+
+            const display = document.getElementById('game-display-card');
+            display.innerHTML = `
+                <div class="text-center space-y-3 py-4">
+                    <div class="text-6xl md:text-7xl animate-bounce">🎹</div>
+                    <h3 class="text-xl md:text-2xl font-bold text-slate-800">Tekan Mana-mana Kekunci Piano!</h3>
+                    <p class="text-slate-600 text-sm md:text-base max-w-md">
+                        Dengar dan sebut bunyi suku kata KV. Tekan berulang kali untuk mengingat bunyi suku kata!
+                    </p>
+                </div>
+            `;
+            speakMalay("Selamat datang ke Modul Satu. Tekan mana-mana kekunci piano untuk mendengar bunyinya.");
+        }
+
+        // 6. MODUL 2: DENGAR DAN TEKAN LOGIC
+        function initModule2() {
+            document.getElementById('game-module-badge').innerText = 'MODUL 2';
+            document.getElementById('game-module-title').innerText = 'Dengar dan Tekan';
+            document.getElementById('btn-next-level').classList.add('hidden');
+
+            // Pick a random target KV key from the piano list
+            const randomIndex = Math.floor(Math.random() * PIANO_KV_KEYS.length);
+            mod2TargetKV = PIANO_KV_KEYS[randomIndex].kv;
+
+            const display = document.getElementById('game-display-card');
+            display.innerHTML = `
+                <div class="text-center space-y-4 py-4">
+                    <div class="w-24 h-24 bg-amber-100 border-4 border-amber-300 rounded-full flex items-center justify-center text-5xl mx-auto shadow-inner cursor-pointer pulse-anim" onclick="playModule2Prompt()">
+                        👂
+                    </div>
+                    <div>
+                        <h3 class="text-2xl font-bold text-slate-800">Cari & Tekan Suku Kata Yang Disebut</h3>
+                        <p class="text-slate-500 text-sm">Tekan butang di atas jika ingin mendengar semula.</p>
+                    </div>
+                </div>
+            `;
+
+            setTimeout(() => {
+                playModule2Prompt();
+            }, 300);
+        }
+
+        function playModule2Prompt() {
+            speakMalay("Tekan suku kata", () => {
+                setTimeout(() => {
+                    playSyllableAudio(mod2TargetKV);
+                }, 150);
+            });
+        }
+
+        function verifyModule2Answer(kvKey) {
+            if (currentModule !== 2) return;
+            if (kvKey === mod2TargetKV) {
+                playSoundEffect('success');
+                addStars(1);
+                confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+                showFeedback("Hebat! Betul!", "bg-emerald-100 border-2 border-emerald-400 text-emerald-800");
+                document.getElementById('btn-next-level').classList.remove('hidden');
+            } else {
+                playSoundEffect('wrong');
+                showFeedback("Cuba lagi. Kamu pasti boleh!", "bg-rose-100 border-2 border-rose-400 text-rose-800");
+            }
+        }
+
+        // 7. MODUL 3: CANTUM SUKU KATA LOGIC
+        function initModule3(index = 0) {
+            mod3WordIndex = index;
+            mod3UserSequence = [];
+            const target = TARGET_WORDS[mod3WordIndex];
+
+            document.getElementById('game-module-badge').innerText = `PERKATAAN (${mod3WordIndex + 1}/${TARGET_WORDS.length})`;
+            document.getElementById('game-module-title').innerText = 'Cantum Suku Kata';
+            document.getElementById('btn-next-level').classList.add('hidden');
+
+            renderModule3Display();
+            speakMalay(`Mari cantum suku kata untuk ${target.word.toLowerCase()}`);
+        }
+
+        function renderModule3Display() {
+            const target = TARGET_WORDS[mod3WordIndex];
+            const display = document.getElementById('game-display-card');
+
+            let slotsHTML = [0, 1, 2].map((idx) => {
+                const filledKV = mod3UserSequence[idx] || '';
+                const expectedKV = target.syllables[idx];
+                return `
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-4 ${filledKV ? 'bg-rose-500 border-rose-700 text-white' : 'bg-rose-50 border-rose-200 text-rose-300'} flex items-center justify-center text-2xl sm:text-3xl font-extrabold shadow-lg transition">
+                        ${filledKV || expectedKV}
+                    </div>
+                `;
+            }).join('');
+
+            display.innerHTML = `
+                <div class="flex flex-col items-center space-y-4 py-2 w-full">
+                    <div class="text-7xl sm:text-8xl p-3 bg-rose-50 rounded-3xl border-4 border-rose-200 shadow-md">
+                        ${target.image}
+                    </div>
+                    <div class="text-center">
+                        <h4 class="text-sm font-bold text-slate-600">${target.hint}</h4>
+                    </div>
+                    <div class="flex space-x-3 mt-1">
+                        ${slotsHTML}
+                    </div>
+                </div>
+            `;
+        }
+
+        function processModule3KeyPress(kvKey) {
+            if (currentModule !== 3) return;
+            const target = TARGET_WORDS[mod3WordIndex];
+
+            if (mod3UserSequence.length < 3) {
+                const currentSlotIndex = mod3UserSequence.length;
+                const correctKV = target.syllables[currentSlotIndex];
+
+                if (kvKey === correctKV) {
+                    mod3UserSequence.push(kvKey);
+                    renderModule3Display();
+
+                    if (mod3UserSequence.length === 3) {
+                        playFullWordSequence(target);
+                    }
+                } else {
+                    playSoundEffect('wrong');
+                    showFeedback("Cuba lagi. Tekan ikut urutan yang betul!", "bg-rose-100 border-2 border-rose-400 text-rose-800");
+                }
+            }
+        }
+
+        function playFullWordSequence(targetObj) {
+            playSoundEffect('success');
+            addStars(2);
+            confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+
+            showFeedback(`Syabas! ${targetObj.syllables.join('-')} = ${targetObj.word}`, "bg-emerald-100 border-2 border-emerald-400 text-emerald-800");
+
+            // Speech sequence: 3 recorded syllables -> full word
+            playSyllableSequence(targetObj.syllables, targetObj.word, () => {
+                document.getElementById('btn-next-level').classList.remove('hidden');
+            });
+        }
+
+        // 8. MODUL 4: CABARAN KVIANO LOGIC
+        function initModule4(index = 0) {
+            mod4WordIndex = index;
+            mod4UserSequence = [];
+            const target = TARGET_WORDS[mod4WordIndex];
+
+            document.getElementById('game-module-badge').innerText = `CABARAN (${mod4WordIndex + 1}/${TARGET_WORDS.length})`;
+            document.getElementById('game-module-title').innerText = 'Cabaran KViano';
+            document.getElementById('btn-next-level').classList.add('hidden');
+
+            renderModule4Display();
+            speakMalay(`Cabaran minda. Lengkapkan tiga suku kata untuk ejaan ${target.word.toLowerCase()}`);
+        }
+
+        function renderModule4Display() {
+            const target = TARGET_WORDS[mod4WordIndex];
+            const display = document.getElementById('game-display-card');
+
+            let slotsHTML = [0, 1, 2].map((idx) => {
+                const filledKV = mod4UserSequence[idx] || '';
+                return `
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-4 ${filledKV ? 'bg-indigo-500 border-indigo-700 text-white' : 'bg-slate-50 border-slate-300 text-transparent'} flex items-center justify-center text-2xl sm:text-3xl font-extrabold shadow-lg transition">
+                        ${filledKV || '?'}
+                    </div>
+                `;
+            }).join('');
+
+            display.innerHTML = `
+                <div class="flex flex-col items-center space-y-4 py-2 w-full">
+                    <div class="relative">
+                        <div class="text-7xl sm:text-8xl p-3 bg-indigo-50 rounded-3xl border-4 border-indigo-200 shadow-md">
+                            ${target.image}
+                        </div>
+                        <button onclick="speakMalay('${target.word.toLowerCase()}')" class="absolute -bottom-2 -right-2 bg-amber-400 text-slate-800 p-2 rounded-full shadow-lg hover:bg-amber-500">
+                            <i class="fa-solid fa-volume-high"></i>
+                        </button>
+                    </div>
+
+                    <div class="text-center">
+                        <h4 class="text-sm font-bold text-slate-500">Susun 3 suku kata yang betul:</h4>
+                    </div>
+
+                    <div class="flex space-x-3 mt-1">
+                        ${slotsHTML}
+                    </div>
+                </div>
+            `;
+        }
+
+        function processModule4KeyPress(kvKey) {
+            if (currentModule !== 4) return;
+            const target = TARGET_WORDS[mod4WordIndex];
+
+            if (mod4UserSequence.length < 3) {
+                const currentSlotIndex = mod4UserSequence.length;
+                const correctKV = target.syllables[currentSlotIndex];
+
+                if (kvKey === correctKV) {
+                    mod4UserSequence.push(kvKey);
+                    renderModule4Display();
+
+                    if (mod4UserSequence.length === 3) {
+                        // Level Complete
+                        playSoundEffect('success');
+                        addStars(3);
+                        confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
+                        showFeedback(`TAHNIAH! ${target.word}`, "bg-emerald-100 border-2 border-emerald-400 text-emerald-800");
+
+                        playSyllableSequence(target.syllables, target.word, () => {
+                            document.getElementById('btn-next-level').classList.remove('hidden');
+                        });
+                    }
+                } else {
+                    playSoundEffect('wrong');
+                    showFeedback("Suku kata kurang tepat, cuba lagi!", "bg-rose-100 border-2 border-rose-400 text-rose-800");
+                }
+            }
+        }
+
+        // 9. HELPER FUNCTIONS (NEXT LEVEL, AUDIO REPLAY, SCORES)
+        function nextLevel() {
+            hideFeedback();
+            if (currentModule === 2) {
+                initModule2();
+            } else if (currentModule === 3) {
+                const nextIdx = (mod3WordIndex + 1) % TARGET_WORDS.length;
+                initModule3(nextIdx);
+            } else if (currentModule === 4) {
+                const nextIdx = (mod4WordIndex + 1) % TARGET_WORDS.length;
+                initModule4(nextIdx);
+            }
+        }
+
+        function replayCurrentAudio() {
+            if (currentModule === 1) {
+                speakMalay("Tekan mana-mana kekunci piano.");
+            } else if (currentModule === 2) {
+                playModule2Prompt();
+            } else if (currentModule === 3) {
+                const target = TARGET_WORDS[mod3WordIndex];
+                playSyllableSequence(target.syllables, target.word);
+            } else if (currentModule === 4) {
+                const target = TARGET_WORDS[mod4WordIndex];
+                speakMalay(`Eja perkataan ${target.word.toLowerCase()}`);
+            }
+        }
+
+        function showFeedback(msg, cssClasses) {
+            const banner = document.getElementById('feedback-banner');
+            banner.innerText = msg;
+            banner.className = `transition-opacity duration-300 text-center font-bold text-base md:text-lg py-2 px-6 rounded-2xl shadow-sm mx-auto opacity-100 ${cssClasses}`;
+        }
+
+        function hideFeedback() {
+            const banner = document.getElementById('feedback-banner');
+            banner.classList.add('opacity-0');
+        }
+
+        function addStars(count) {
+            totalStars += count;
+            document.getElementById('star-count').innerText = totalStars;
+            localStorage.setItem('kviano_stars', totalStars);
+        }
+
+        function loadStarScore() {
+            const saved = localStorage.getItem('kviano_stars');
+            if (saved) {
+                totalStars = parseInt(saved, 10);
+                document.getElementById('star-count').innerText = totalStars;
+            }
+        }
+
+        function toggleAudio() {
+            isAudioMuted = !isAudioMuted;
+            const icon = document.getElementById('sound-icon');
+            if (isAudioMuted) {
+                icon.className = 'fa-solid fa-volume-xmark text-lg text-rose-500';
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (currentAudioPlayer) currentAudioPlayer.pause();
+            } else {
+                icon.className = 'fa-solid fa-volume-high text-lg text-slate-700';
+                speakMalay("Audio diaktifkan.");
+            }
+        }
+    </script>
+</body>
+</html>
